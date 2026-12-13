@@ -1,0 +1,847 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>休假管理</title>
+<style>
+  :root{
+    --bg:#f5f6f8; --card:#fff; --line:#e4e7ec; --text:#1f2430; --muted:#7b8494;
+    --annual:#3b82f6; --sick:#ef4444; --personal:#f59e0b; --comp:#10b981; --other:#6b7280;
+    --holiday:#fdecec; --workday:#e8f1ff;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;padding:18px;background:var(--bg);color:var(--text);
+       font-family:-apple-system,"Segoe UI","Microsoft YaHei",sans-serif;font-size:14px}
+  .wrap{max-width:1580px;margin:0 auto}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px;margin-bottom:12px}
+  h1{font-size:19px;margin:0}
+  .head{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+  .spacer{flex:1}
+  button{font:inherit;cursor:pointer;border:1px solid var(--line);background:#fff;
+         padding:6px 12px;border-radius:7px;color:var(--text)}
+  button:hover{background:#f0f2f5}
+  button.primary{background:#2563eb;border-color:#2563eb;color:#fff}
+  button.primary:hover{background:#1d4ed8}
+  button.danger{color:#dc2626;border-color:#fecaca}
+  input,select{font:inherit;padding:6px 9px;border:1px solid var(--line);border-radius:7px;background:#fff;color:var(--text)}
+  input:focus,select:focus{outline:2px solid #bfdbfe;border-color:#60a5fa}
+  .row{display:flex;gap:9px;align-items:center;flex-wrap:wrap}
+  .dinp{display:inline-flex;align-items:center;gap:5px;font-size:12px;color:var(--muted);white-space:nowrap}
+  .dinp input{width:56px;padding:4px 6px;text-align:center;font-size:13px}
+  label{color:var(--muted);font-size:13px}
+  .tag{display:inline-flex;align-items:center;gap:6px;background:#eef1f6;border-radius:20px;padding:5px 8px 5px 12px;font-size:13px}
+  .tag .nm{cursor:text;border-bottom:1px dashed transparent}
+  .tag .nm:hover{border-bottom-color:#94a3b8}
+  .tag .x{border:0;background:transparent;padding:0 2px;color:#94a3b8;font-size:15px;line-height:1}
+  .tag .x:hover{color:#dc2626;background:transparent}
+
+  .year-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:12px}
+  .month{border:1px solid var(--line);border-radius:9px;overflow:hidden;background:#fff}
+  .month h3{margin:0;padding:7px 10px;font-size:14px;background:#f7f9fc;border-bottom:1px solid var(--line)}
+  .dow{display:grid;grid-template-columns:repeat(7,1fr);background:#fbfcfe;border-bottom:1px solid var(--line)}
+  .dow div{text-align:center;font-size:11px;color:var(--muted);padding:3px 0}
+  .dow div:first-child,.dow div:last-child{color:#c05621}
+  .days{display:grid;grid-template-columns:repeat(7,1fr);grid-auto-rows:62px}
+  .day{border-right:1px solid #f2f4f8;border-bottom:1px solid #f2f4f8;
+       position:relative;padding:2px 3px 3px;overflow:hidden}
+  .day:nth-child(7n){border-right:0}
+  .day.out{background:#fafbfd}
+  .day.weekend{background:#fafbfc}
+  .day.holiday{background:var(--holiday)}
+  .day.workday{background:var(--workday)}
+  .dnum{font-size:11px;color:#5b6472;line-height:1.3;white-space:nowrap;overflow:hidden}
+  .day.today .dnum{background:#2563eb;color:#fff;border-radius:4px;padding:0 3px;display:inline-block}
+  .dnum .hol{color:#dc2626;font-weight:600;font-size:9px}
+  .dnum .wk{color:#2563eb;font-weight:600;font-size:9px}
+  .bars{position:absolute;left:2px;right:2px;bottom:2px;display:flex;flex-direction:column;gap:1.5px}
+  .bar{height:11px;border-radius:2px;cursor:pointer;opacity:.92;color:#fff;
+       font-size:8px;line-height:11px;padding-left:1px;white-space:nowrap;overflow:hidden}
+  .bar:hover{opacity:1;box-shadow:0 0 0 1.5px #1f2430}
+  .more{font-size:8px;color:var(--muted);line-height:8px}
+
+  table{border-collapse:collapse;width:100%;font-size:13px}
+  th,td{border-bottom:1px solid var(--line);padding:7px 8px;text-align:left}
+  th{color:var(--muted);font-weight:500;background:#fafbfc;text-align:center}
+  th:first-child{text-align:left}
+  td.num{text-align:center;font-variant-numeric:tabular-nums}
+  .legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin-top:10px;align-items:center}
+  .legend i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+  .empty{color:var(--muted);padding:20px;text-align:center}
+  /* 某人休假明细 */
+  .plist{display:flex;flex-direction:column;gap:6px}
+  .prow{display:flex;align-items:center;gap:10px;padding:8px 10px;background:#fafbfc;
+        border:1px solid var(--line);border-radius:7px;font-size:13px;flex-wrap:wrap}
+  .pdate{font-variant-numeric:tabular-nums;min-width:180px}
+  .ptype{padding:1px 8px;border-radius:10px;color:#fff;font-size:11px}
+  .pdays{color:var(--muted);min-width:46px;font-variant-numeric:tabular-nums}
+  .pnote{color:#7b8494;font-size:12px;flex:1;min-width:120px}
+  .prow button{padding:3px 9px;font-size:12px}
+  .tag{cursor:pointer}
+  .tag.active{background:#dbeafe;box-shadow:0 0 0 1.5px #60a5fa}
+  #tip{position:fixed;z-index:99;background:#1f2430;color:#fff;font-size:12px;line-height:1.65;
+       padding:8px 11px;border-radius:7px;pointer-events:none;display:none;white-space:pre;max-width:300px}
+  @media print{
+    body{background:#fff;padding:0}
+    .card{break-inside:avoid;box-shadow:none;border:0}
+    .no-print{display:none !important}
+    .year-grid{grid-template-columns:repeat(4,1fr);gap:4px}
+    .days{grid-auto-rows:34px}
+  }
+  /* ---------- 手机适配 ---------- */
+  @media (max-width:640px){
+    body{padding:9px;font-size:13px}
+    .wrap{max-width:100%}
+    .card{padding:11px;margin-bottom:9px;border-radius:9px}
+    h1{font-size:17px}
+    .head{gap:7px}
+    .head input,.head select{flex:1 1 auto;min-width:0}
+    .year-grid{grid-template-columns:1fr;gap:9px}
+    .days{grid-auto-rows:58px}
+    .dnum{font-size:12px}
+    .dnum .hol{font-size:10px}
+    .bar{height:12px;font-size:8px;line-height:12px}
+    .month h3{padding:8px 10px;font-size:15px}
+    input,select,button{font-size:14px;padding:9px 10px}
+    .dinp{flex:1 1 30%;min-width:0}
+    .dinp input{width:100%}
+    .row{gap:7px}
+    .tag{padding:7px 9px 7px 13px;font-size:14px}
+    .tag .x{font-size:17px;padding:0 4px}
+    #peopleBox{max-height:none}
+    .prow{padding:9px;font-size:13px;gap:7px}
+    .pdate{min-width:auto;font-size:13px}
+    .pnote{flex:1 1 100%;font-size:12px}
+    #stats{font-size:11px}
+    #stats th,#stats td{padding:6px 3px}
+    #tip{font-size:13px;max-width:240px}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="card head no-print">
+    <h1>休假管理</h1>
+    <label>年份</label>
+    <input type="number" id="year" value="2026" min="2000" max="2100" style="width:90px">
+    <label>只看</label>
+    <select id="filterPerson"><option value="">全部人员</option></select>
+    <div class="spacer"></div>
+    <button id="btnPrint">打印/存PDF</button>
+    <button id="btnExport">导出数据</button>
+    <button id="btnImport">导入数据</button>
+    <input type="file" id="fileIn" accept=".json" hidden>
+    <button id="btnClear" class="danger">清空</button>
+  </div>
+
+  <div class="card no-print">
+    <div class="row" style="margin-bottom:10px">
+      <strong>人员</strong>
+      <span style="color:var(--muted);font-size:12px">点名字可改</span>
+      <div class="spacer"></div>
+      <input id="newName" placeholder="新人员姓名" style="width:140px">
+      <button id="btnAddPerson" class="primary">+ 添加人员</button>
+    </div>
+    <div class="row" id="peopleBox" style="max-height:110px;overflow-y:auto"></div>
+  </div>
+
+  <div class="card no-print">
+    <div class="row">
+      <strong>录入休假</strong>
+      <select id="inPerson" style="min-width:110px"></select>
+      <label>开始日期</label>
+      <input type="date" id="inStart">
+      <span style="color:var(--muted);font-size:12px">只填开始日期，其余按下面天数自动算</span>
+    </div>
+
+    <div class="row" style="margin-top:12px;gap:14px">
+      <label class="dinp">基本假 <input type="number" id="d_base" value="0" min="0" max="365"></label>
+      <label class="dinp">探亲假 <input type="number" id="d_family" value="0" min="0" max="365"></label>
+      <label class="dinp">育儿假 <input type="number" id="d_child" value="0" min="0" max="365"></label>
+      <label class="dinp">产假 <input type="number" id="d_birth" value="0" min="0" max="365"></label>
+      <label class="dinp">婚假 <input type="number" id="d_marry" value="0" min="0" max="365"></label>
+      <label class="dinp">路途假 <input type="number" id="d_road" value="0" min="0" max="365"></label>
+      <label class="dinp">节假日 <input type="number" id="d_holiday" value="0" min="0" max="365"></label>
+      <label class="dinp">事假 <input type="number" id="d_personal" value="0" min="0" max="365"></label>
+    </div>
+
+    <div class="row" style="margin-top:12px">
+      <span id="calcPreview" style="font-size:13px;color:#2563eb;font-weight:600">合计 0 天</span>
+      <input id="inNote" placeholder="备注（可空）" style="width:160px">
+      <button id="btnAddLeave" class="primary">+ 添加这一段</button>
+      <button id="btnResetForm">清空</button>
+    </div>
+
+    <div id="personLeaves" style="margin-top:14px"></div>
+  </div>
+
+  <div class="card">
+    <div class="row" style="margin-bottom:10px">
+      <strong>全年休假日历</strong>
+      <span style="color:var(--muted);font-size:12px">每格一天；格子里的彩条＝休假，悬停看详情，点彩条可删</span>
+    </div>
+    <div class="year-grid" id="yearGrid"></div>
+    <div class="legend" id="peopleLegend"></div>
+    <div class="legend" style="margin-top:6px">
+      <span style="color:var(--muted)">格子底色：</span>
+      <span><i style="background:var(--holiday);border:1px solid #f5c2c2"></i>法定假日（红「休」）</span>
+      <span><i style="background:var(--workday);border:1px solid #c7ddff"></i>调休上班（蓝「班」）</span>
+      <span style="color:var(--muted);margin-left:10px">色条＝人，悬停看是谁、什么假</span>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="row" style="margin-bottom:10px"><strong>统计</strong>
+      <span style="color:var(--muted);font-size:12px">按自然日计，跨年的只算本年内天数</span></div>
+    <table id="stats">
+      <thead>
+        <tr><th>姓名</th><th class="num">基本假</th><th class="num">探亲假</th><th class="num">育儿假</th>
+            <th class="num">产假</th><th class="num">婚假</th><th class="num">路途假</th>
+            <th class="num">节假日</th><th class="num">事假</th><th class="num">合计</th><th>分段明细</th></tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+  </div>
+
+</div>
+<div id="tip"></div>
+
+<script>
+const KEY = 'leave-manager-v2';
+const API = 'api/data';
+let useServer = false;   // 起了本地服务就走服务，否则退回浏览器本地存储
+const COLORS = { '年假':'#3b82f6','病假':'#ef4444','事假':'#f59e0b','调休':'#10b981','其他':'#6b7280' };
+/* 假期构成：8 类，天数由用户填，总天数＝各项之和 */
+const TYPES = [
+  {key:'base',     name:'基本假', field:'d_base',     color:'#3b82f6'},
+  {key:'family',   name:'探亲假', field:'d_family',   color:'#8b5cf6'},
+  {key:'child',    name:'育儿假', field:'d_child',    color:'#ec4899'},
+  {key:'birth',    name:'产假',   field:'d_birth',    color:'#f43f5e'},
+  {key:'marry',    name:'婚假',   field:'d_marry',    color:'#f97316'},
+  {key:'road',     name:'路途假', field:'d_road',     color:'#06b6d4'},
+  {key:'holiday',  name:'节假日', field:'d_holiday',  color:'#10b981'},
+  {key:'personal', name:'事假',   field:'d_personal', color:'#f59e0b'}
+];
+/* 每人固定一色，同一天多人也能区分 */
+const PALETTE = ['#3b82f6','#ef4444','#f59e0b','#10b981','#8b5cf6','#ec4899',
+                 '#06b6d4','#84cc16','#f97316','#6366f1','#14b8a6','#a855f7',
+                 '#e11d48','#0ea5e9','#65a30d','#d946ef'];
+/* 首次打开时自动装入的数据（来自 2027 年休假表，已含全部人员） */
+const DEFAULT_DATA = {"year":2027,"people":[{"id":"p1","name":"蒋建学","color":"#3b82f6"},{"id":"p2","name":"朱超举","color":"#ef4444"},{"id":"p3","name":"华伟强","color":"#f59e0b"},{"id":"p4","name":"李晓东","color":"#10b981"},{"id":"p5","name":"张奇文","color":"#8b5cf6"},{"id":"p6","name":"杨泽","color":"#ec4899"},{"id":"p7","name":"仁青才仁","color":"#06b6d4"},{"id":"p8","name":"李想","color":"#84cc16"},{"id":"p9","name":"叶立新","color":"#f97316"},{"id":"p10","name":"袁林星","color":"#6366f1"},{"id":"p11","name":"赵天朴","color":"#14b8a6"},{"id":"p12","name":"王天赐","color":"#a855f7"},{"id":"t38ue4a","name":"王俊杰","color":"#e11d48"},{"id":"5uybrim","name":"李秋吟","color":"#0ea5e9"}],"leaves":[{"id":"l2","personId":"p2","start":"2027-01-01","end":"2027-01-20","type":"基本假","breakdown":{"base":12,"family":0,"child":0,"birth":0,"marry":0,"road":5,"holiday":3,"personal":0},"note":""},{"id":"l3","personId":"p3","start":"2027-01-01","end":"2027-01-23","type":"基本假","breakdown":{"base":10,"family":0,"child":5,"birth":0,"marry":0,"road":5,"holiday":3,"personal":0},"note":""},{"id":"l4","personId":"p4","start":"2027-05-10","end":"2027-05-27","type":"基本假","breakdown":{"base":15,"family":0,"child":0,"birth":0,"marry":0,"road":3,"holiday":0,"personal":0},"note":""},{"id":"l5","personId":"p5","start":"2027-02-24","end":"2027-03-13","type":"基本假","breakdown":{"base":14,"family":0,"child":0,"birth":0,"marry":0,"road":4,"holiday":0,"personal":0},"note":""},{"id":"l6","personId":"p6","start":"2027-01-30","end":"2027-02-23","type":"基本假","breakdown":{"base":11,"family":0,"child":0,"birth":0,"marry":0,"road":5,"holiday":9,"personal":0},"note":""},{"id":"l7","personId":"p7","start":"2027-01-30","end":"2027-02-23","type":"基本假","breakdown":{"base":12,"family":0,"child":0,"birth":0,"marry":0,"road":4,"holiday":9,"personal":0},"note":""},{"id":"l8","personId":"p8","start":"2027-01-30","end":"2027-02-23","type":"基本假","breakdown":{"base":10,"family":0,"child":0,"birth":0,"marry":0,"road":6,"holiday":9,"personal":0},"note":""},{"id":"l9","personId":"p9","start":"2027-01-01","end":"2027-01-27","type":"基本假","breakdown":{"base":14,"family":0,"child":5,"birth":0,"marry":0,"road":5,"holiday":3,"personal":0},"note":""},{"id":"l10","personId":"p10","start":"2027-01-01","end":"2027-01-23","type":"基本假","breakdown":{"base":15,"family":0,"child":0,"birth":0,"marry":0,"road":5,"holiday":3,"personal":0},"note":""},{"id":"l11","personId":"p11","start":"2027-02-24","end":"2027-03-10","type":"基本假","breakdown":{"base":11,"family":0,"child":0,"birth":0,"marry":0,"road":4,"holiday":0,"personal":0},"note":""},{"id":"l12","personId":"p12","start":"2027-01-21","end":"2027-02-03","type":"基本假","breakdown":{"base":11,"family":0,"child":0,"birth":0,"marry":0,"road":3,"holiday":0,"personal":0},"note":""},{"id":"h1j2u9y","personId":"p1","start":"2027-02-14","end":"2027-03-05","type":"基本假","breakdown":{"base":10,"family":0,"child":5,"birth":0,"marry":0,"road":5,"holiday":0,"personal":0},"note":""}],"extraHolidays":{},"filter":""};
+const INIT_KEY = 'leave-manager-init';
+const DAY = 86400000;
+
+/* 2026 年官方节假日：国办发明电〔2025〕7号（33天假 / 6天补班） */
+const BUILTIN = {
+  2026: {
+    off: ['2026-01-01','2026-01-02','2026-01-03',
+          '2026-02-15','2026-02-16','2026-02-17','2026-02-18','2026-02-19',
+          '2026-02-20','2026-02-21','2026-02-22','2026-02-23',
+          '2026-04-04','2026-04-05','2026-04-06',
+          '2026-05-01','2026-05-02','2026-05-03','2026-05-04','2026-05-05',
+          '2026-06-19','2026-06-20','2026-06-21',
+          '2026-09-25','2026-09-26','2026-09-27',
+          '2026-10-01','2026-10-02','2026-10-03','2026-10-04',
+          '2026-10-05','2026-10-06','2026-10-07'],
+    work: ['2026-01-04','2026-02-14','2026-02-28','2026-05-09','2026-09-20','2026-10-10'],
+    names: {'2026-01-01':'元旦','2026-02-17':'春节','2026-04-05':'清明','2026-05-01':'劳动节',
+            '2026-06-19':'端午','2026-09-25':'中秋','2026-10-01':'国庆'},
+    ranges: [
+      {name:'元旦', start:'2026-01-01', end:'2026-01-03'},
+      {name:'春节', start:'2026-02-15', end:'2026-02-23'},
+      {name:'清明', start:'2026-04-04', end:'2026-04-06'},
+      {name:'劳动节', start:'2026-05-01', end:'2026-05-05'},
+      {name:'端午', start:'2026-06-19', end:'2026-06-21'},
+      {name:'中秋', start:'2026-09-25', end:'2026-09-27'},
+      {name:'国庆', start:'2026-10-01', end:'2026-10-07'}
+    ]
+  },
+  2027: {
+    off: ['2027-01-01','2027-01-02','2027-01-03',
+          '2027-02-05','2027-02-06','2027-02-07','2027-02-08','2027-02-09',
+          '2027-02-10','2027-02-11','2027-02-12','2027-02-13',
+          '2027-04-03','2027-04-04','2027-04-05',
+          '2027-05-01','2027-05-02','2027-05-03','2027-05-04','2027-05-05',
+          '2027-06-09',
+          '2027-09-15',
+          '2027-10-01','2027-10-02','2027-10-03','2027-10-04',
+          '2027-10-05','2027-10-06','2027-10-07'],
+    work: ['2027-01-31','2027-02-14','2027-05-08','2027-09-26','2027-10-09'],
+    names: {'2027-01-01':'元旦','2027-02-05':'除夕','2027-02-06':'春节','2027-04-04':'清明',
+            '2027-05-01':'劳动节','2027-06-09':'端午','2027-09-15':'中秋','2027-10-01':'国庆'},
+    ranges: [
+      {name:'元旦', start:'2027-01-01', end:'2027-01-03'},
+      {name:'春节', start:'2027-02-05', end:'2027-02-13'},
+      {name:'清明', start:'2027-04-03', end:'2027-04-05'},
+      {name:'劳动节', start:'2027-05-01', end:'2027-05-05'},
+      {name:'端午', start:'2027-06-09', end:'2027-06-09'},
+      {name:'中秋', start:'2027-09-15', end:'2027-09-15'},
+      {name:'国庆', start:'2027-10-01', end:'2027-10-07'}
+    ]
+  }
+};
+
+let state = { year:2026, people:[], leaves:[], extraHolidays:{}, filter:'' };
+
+async function load(){
+  // 只有在本机开着服务时才试 API；GitHub Pages 上直接跳过，免得报 404
+  const isLocalHost = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+  if(isLocalHost){
+    try{
+      const r = await fetch(API, {cache:'no-store'});
+      if(r.ok){
+        const d = await r.json();
+        if(d && Array.isArray(d.people)){
+          state = Object.assign(state, d);
+          useServer = true;
+        }
+      }
+    }catch(e){ /* 没服务，正常 */ }
+  }
+
+  // 用浏览器本地存的那份
+  if(!useServer){
+    try{
+      const raw = localStorage.getItem(KEY);
+      if(raw) state = Object.assign(state, JSON.parse(raw));
+    }catch(e){ console.warn(e); }
+  }
+
+  // 第一次打开（本地啥也没有）→ 自动装入内置数据
+  if(!(state.people||[]).length && !localStorage.getItem(INIT_KEY)){
+    state = JSON.parse(JSON.stringify(DEFAULT_DATA));
+    localStorage.setItem(INIT_KEY, '1');
+  }
+
+  // 老数据没颜色的补一个
+  (state.people||[]).forEach((p,i)=>{ if(!p.color) p.color = PALETTE[i % PALETTE.length]; });
+  document.getElementById('year').value = state.year;
+}
+function nextColor(){
+  const used = new Set(state.people.map(p=>p.color));
+  return PALETTE.find(c=>!used.has(c)) || PALETTE[state.people.length % PALETTE.length];
+}
+function save(){
+  localStorage.setItem(KEY, JSON.stringify(state));   // 本地始终留一份兜底
+  if(useServer){
+    fetch(API, {
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body: JSON.stringify(state)
+    }).catch(()=>{});
+  }
+}
+function uid(){ return Math.random().toString(36).slice(2,9); }
+
+/* ---------- 假期构成 ---------- */
+function readBreakdown(){
+  const b={};
+  TYPES.forEach(t=>{
+    const el=document.getElementById(t.field);
+    const v=el ? parseInt(el.value,10) : 0;
+    b[t.key]= (isNaN(v)||v<0) ? 0 : v;
+  });
+  return b;
+}
+function totalOf(b){
+  return Object.values(b||{}).reduce((a,c)=>a+(c||0),0);
+}
+function breakdownText(b){
+  if(!b) return '';
+  return TYPES.filter(t=>(b[t.key]||0)>0).map(t=>t.name+(b[t.key]||0)+'天').join(' + ');
+}
+function updatePreview(){
+  const b=readBreakdown(), total=totalOf(b);
+  const s=document.getElementById('inStart').value;
+  let txt='合计 '+total+' 天';
+  if(s && total>0){
+    const e=new Date(parse(s).getTime()+(total-1)*DAY);
+    txt += '｜结束 '+ds(e);
+  }else if(s){
+    txt += '｜填天数后自动算结束日期';
+  }
+  document.getElementById('calcPreview').textContent=txt;
+}
+function resetForm(){
+  TYPES.forEach(t=>{ const el=document.getElementById(t.field); if(el) el.value=0; });
+  document.getElementById('inStart').value='';
+  document.getElementById('inNote').value='';
+  updatePreview();
+}
+
+function pad(n){ return String(n).padStart(2,'0'); }
+function ds(d){ return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate()); }
+function parse(s){ const [y,m,d]=s.split('-').map(Number); return new Date(y,m-1,d); }
+function daysBetween(a,b){ return Math.round((parse(b)-parse(a))/DAY)+1; }
+
+function holidaySet(year){
+  const b = BUILTIN[year] || {off:[],work:[],names:{},ranges:[]};
+  const extra = state.extraHolidays[year] || {off:[],work:[]};
+  return {
+    off: new Set([...b.off, ...(extra.off||[])]),
+    work: new Set([...b.work, ...(extra.work||[])]),
+    names: b.names || {},
+    ranges: b.ranges || []
+  };
+}
+/* 某天是什么节：先看具体日子（除夕/初一），再看假期区间 */
+function holidayNameOf(dateStr, hol){
+  if(hol.names[dateStr]) return hol.names[dateStr];
+  const r = (hol.ranges||[]).find(x=>dateStr>=x.start && dateStr<=x.end);
+  return r ? r.name : '';
+}
+
+function render(){
+  renderPeople();
+  renderFilter();
+  fillPersonSelect();
+  renderLegend();
+  renderCalendar();
+  renderPersonLeaves();
+  renderStats();
+  save();
+}
+
+/* 当前选中人员的休假明细 */
+function renderPersonLeaves(){
+  const box = document.getElementById('personLeaves');
+  if(!box) return;
+  const pid = document.getElementById('inPerson').value;
+  const p = state.people.find(x=>x.id===pid);
+  if(!p){ box.innerHTML=''; return; }
+  const mine = state.leaves.filter(l=>l.personId===pid)
+                .sort((a,b)=> a.start < b.start ? -1 : 1);
+  let html = '<div class="row" style="margin-bottom:8px"><strong style="font-size:13px">'
+           + esc(p.name) + ' 的休假（' + mine.length + ' 段）</strong>'
+           + '<span style="color:var(--muted);font-size:12px">下面每一行就是一段</span></div>';
+  if(!mine.length){
+    html += '<div class="empty" style="padding:14px">还没录，用上面的表单加第一段</div>';
+  }else{
+    html += '<div class="plist">';
+    mine.forEach(l=>{
+      const d = daysBetween(l.start, l.end);
+      const c = COLORS[l.type] || '#6b7280';
+      const seg = breakdownText(l.breakdown);
+      html += '<div class="prow">'
+            + '<span class="pdate">' + l.start + ' ~ ' + l.end + '</span>'
+            + '<span class="ptype" style="background:' + c + '">' + l.type + '</span>'
+            + '<span class="pdays">' + d + ' 天</span>'
+            + '<span class="pnote">' + esc(seg || l.note || '') + '</span>'
+            + (seg && l.note ? '<span class="pnote" style="color:#b0b7c3">' + esc(l.note) + '</span>' : '')
+            + '<button data-id="' + l.id + '" data-act="edit">改</button>'
+            + '<button data-id="' + l.id + '" data-act="del" class="danger">删</button>'
+            + '</div>';
+    });
+    html += '</div>';
+  }
+  box.innerHTML = html;
+
+  box.querySelectorAll('button[data-act]').forEach(b=>{
+    const id = b.dataset.id;
+    const rec = state.leaves.find(x=>x.id===id);
+    if(!rec) return;
+    if(b.dataset.act==='del'){
+      b.onclick = ()=>{
+        if(!confirm('删除这一段？\n'+rec.start+' ~ '+rec.end+'  '+rec.type)) return;
+        state.leaves = state.leaves.filter(x=>x.id!==id);
+        render();
+      };
+    }else{
+      b.onclick = ()=>{
+        document.getElementById('inPerson').value = rec.personId;
+        document.getElementById('inStart').value = rec.start;
+        TYPES.forEach(t=>{
+          const el=document.getElementById(t.field);
+          if(el) el.value = (rec.breakdown && rec.breakdown[t.key]) || 0;
+        });
+        document.getElementById('inNote').value = rec.note || '';
+        updatePreview();
+        // 先删旧的，改完点添加就是新的一条
+        state.leaves = state.leaves.filter(x=>x.id!==id);
+        renderPersonLeaves();
+        document.getElementById('inStart').scrollIntoView({block:'center'});
+        alert('已填回上面表单，改完点「+ 添加这一段」保存');
+      };
+    }
+  });
+}
+
+function renderLegend(){
+  const box = document.getElementById('peopleLegend');
+  box.innerHTML = '';
+  if(!state.people.length){ box.innerHTML='<span style="color:var(--muted)">加人后这里显示颜色对照</span>'; return; }
+  state.people.forEach(p=>{
+    const s = document.createElement('span');
+    s.innerHTML = '<i style="background:'+(p.color||'#999')+'"></i>'+esc(p.name);
+    box.appendChild(s);
+  });
+}
+
+function renderPeople(){
+  const box = document.getElementById('peopleBox');
+  box.innerHTML = '';
+  if(!state.people.length){
+    box.innerHTML = '<span class="empty">还没有人员，先添加</span>'; return;
+  }
+  state.people.forEach(p=>{
+    const el = document.createElement('span');
+    el.className = 'tag';
+    const curPid = document.getElementById('inPerson')?.value;
+    if(p.id === curPid) el.classList.add('active');
+    const nm = document.createElement('span');
+    nm.className='nm'; nm.textContent=p.name;
+    nm.title = '双击改名';
+    nm.ondblclick = (e)=>{
+      e.stopPropagation();
+      const v = prompt('改成什么名字？', p.name);
+      if(v!==null && v.trim()){ p.name = v.trim(); render(); }
+    };
+    const x = document.createElement('button');
+    x.className='x'; x.textContent='×'; x.title='删除此人及其全部休假';
+    x.onclick = (e)=>{
+      e.stopPropagation();
+      if(!confirm('删除「'+p.name+'」和TA的全部休假记录？')) return;
+      state.people = state.people.filter(q=>q.id!==p.id);
+      state.leaves = state.leaves.filter(l=>l.personId!==p.id);
+      render();
+    };
+    // 点标签＝切换录入对象
+    el.onclick = ()=>{
+      const sel = document.getElementById('inPerson');
+      if(sel){ sel.value = p.id; }
+      renderPeople();
+      renderPersonLeaves();
+    };
+    el.append(nm,x);
+    box.appendChild(el);
+  });
+}
+
+function renderFilter(){
+  const sel = document.getElementById('filterPerson');
+  const keep = state.filter || '';
+  sel.innerHTML = '<option value="">全部人员</option>';
+  state.people.forEach(p=>{
+    const o=document.createElement('option');
+    o.value=p.id; o.textContent=p.name; sel.appendChild(o);
+  });
+  sel.value = keep;
+}
+
+function fillPersonSelect(){
+  const sel = document.getElementById('inPerson');
+  const keep = sel.value;
+  sel.innerHTML='';
+  if(!state.people.length){ sel.innerHTML='<option value="">先添加人员</option>'; return; }
+  state.people.forEach(p=>{
+    const o=document.createElement('option'); o.value=p.id; o.textContent=p.name; sel.appendChild(o);
+  });
+  if(state.people.some(p=>p.id===keep)) sel.value=keep;
+}
+
+function activePeople(){
+  return state.filter ? state.people.filter(p=>p.id===state.filter) : state.people;
+}
+
+function renderCalendar(){
+  const grid = document.getElementById('yearGrid');
+  grid.innerHTML = '';
+  const y = state.year;
+  const hol = holidaySet(y);
+  const todayStr = ds(new Date());
+  const people = activePeople();
+
+  if(!state.people.length){
+    grid.innerHTML = '<div class="empty" style="grid-column:1/-1">添加人员后这里显示全年日历</div>';
+    return;
+  }
+  if(!people.length){
+    grid.innerHTML = '<div class="empty" style="grid-column:1/-1">筛选的人员不存在</div>';
+    return;
+  }
+
+  for(let m=0;m<12;m++){
+    const card = document.createElement('div');
+    card.className='month';
+    card.innerHTML = '<h3>'+(m+1)+' 月</h3>'
+      + '<div class="dow"><div>日</div><div>一</div><div>二</div><div>三</div><div>四</div><div>五</div><div>六</div></div>'
+      + '<div class="days"></div>';
+    const days = card.querySelector('.days');
+
+    const first = new Date(y, m, 1);
+    const startPad = first.getDay();
+    const lastDay = new Date(y, m+1, 0).getDate();
+    const prevLast = new Date(y, m, 0).getDate();
+
+    for(let i=startPad-1;i>=0;i--){
+      const cell=document.createElement('div');
+      cell.className='day out';
+      cell.innerHTML='<div class="dnum" style="color:#c8ced8">'+(prevLast-i)+'</div>';
+      days.appendChild(cell);
+    }
+
+    for(let d=1; d<=lastDay; d++){
+      const dateStr = y+'-'+pad(m+1)+'-'+pad(d);
+      const dt = new Date(y, m, d);
+      const w = dt.getDay();
+      const cell = document.createElement('div');
+      cell.className='day';
+      const isOff = hol.off.has(dateStr);
+      const isWork = hol.work.has(dateStr);
+      if(isOff) cell.classList.add('holiday');
+      else if(isWork) cell.classList.add('workday');
+      else if(w===0||w===6) cell.classList.add('weekend');
+      if(dateStr===todayStr) cell.classList.add('today');
+
+      const holName = holidayNameOf(dateStr, hol);
+      let mark = '';
+      if(isOff) mark = ' <span class="hol">'+(holName||'假')+'</span>';
+      else if(isWork) mark = ' <span class="wk">班</span>';
+      cell.innerHTML = '<div class="dnum">'+d+mark+'</div>';
+
+      const items = [];
+      people.forEach(p=>{
+        state.leaves.forEach(l=>{
+          if(l.personId===p.id && l.start<=dateStr && dateStr<=l.end){
+            items.push({p, l});
+          }
+        });
+      });
+
+      if(items.length){
+        const bars = document.createElement('div');
+        bars.className='bars';
+        items.slice(0,4).forEach(it=>{
+          const b=document.createElement('div');
+          b.className='bar';
+          b.style.background = it.p.color || COLORS[it.l.type] || COLORS['其他'];
+          b.textContent = it.p.name;
+          b.onmouseenter = e=>showTip(e, it, holName, isOff, isWork);
+          b.onmousemove = moveTip;
+          b.onmouseleave = hideTip;
+          b.onclick = ()=>{
+            if(confirm('删除这条休假？\n'+it.p.name+'　'+it.l.type+'\n'+it.l.start+' ~ '+it.l.end)){
+              state.leaves = state.leaves.filter(x=>x.id!==it.l.id);
+              render();
+            }
+          };
+          bars.appendChild(b);
+        });
+        if(items.length>4){
+          const more=document.createElement('div');
+          more.className='more'; more.textContent='+'+(items.length-4);
+          bars.appendChild(more);
+        }
+        cell.appendChild(bars);
+        // 有休假也允许看节假日信息
+        cell.onmouseenter = e=>{
+          if(!holName && !isOff && !isWork) return;
+          const tip=document.getElementById('tip');
+          let t=dateStr;
+          if(holName) t+='\n'+holName;
+          if(isOff) t+='\n法定假日';
+          if(isWork) t+='\n调休上班';
+          tip.textContent=t; tip.style.display='block'; moveTip(e);
+        };
+        cell.onmousemove=moveTip;
+        cell.onmouseleave=hideTip;
+      }else{
+        cell.onmouseenter = e=>{
+          if(!holName && !isOff && !isWork) return;
+          const tip=document.getElementById('tip');
+          let t=dateStr;
+          if(holName) t+='\n'+holName;
+          if(isOff) t+='\n法定假日';
+          if(isWork) t+='\n调休上班';
+          tip.textContent=t; tip.style.display='block'; moveTip(e);
+        };
+        cell.onmousemove=moveTip;
+        cell.onmouseleave=hideTip;
+      }
+
+      days.appendChild(cell);
+    }
+
+    const total = startPad + lastDay;
+    const tail = (7 - (total % 7)) % 7;
+    for(let i=1;i<=tail;i++){
+      const cell=document.createElement('div');
+      cell.className='day out';
+      cell.innerHTML='<div class="dnum" style="color:#c8ced8">'+i+'</div>';
+      days.appendChild(cell);
+    }
+
+    grid.appendChild(card);
+  }
+}
+
+function showTip(e, it, holName, isOff, isWork){
+  const tip=document.getElementById('tip');
+  const days = daysBetween(it.l.start, it.l.end);
+  let t = it.p.name+'　'+it.l.type+'\n'+it.l.start+' ~ '+it.l.end+'　共'+days+'天';
+  if(it.l.note) t += '\n备注：'+it.l.note;
+  if(holName) t += '\n（'+holName+'）';
+  else if(isOff) t += '\n（法定假日）';
+  else if(isWork) t += '\n（调休上班）';
+  tip.textContent=t; tip.style.display='block'; moveTip(e);
+}
+function moveTip(e){
+  const tip=document.getElementById('tip');
+  tip.style.transform='translateY(-100%)';
+  tip.style.left=Math.min(e.clientX+14, window.innerWidth-320)+'px';
+  tip.style.top =Math.max(e.clientY-12, 60)+'px';
+}
+function hideTip(){ document.getElementById('tip').style.display='none'; }
+
+function renderStats(){
+  const tb=document.querySelector('#stats tbody');
+  tb.innerHTML='';
+  const y=state.year;
+  if(!state.people.length){
+    tb.innerHTML='<tr><td colspan="11" class="empty">暂无数据</td></tr>'; return;
+  }
+  state.people.forEach(p=>{
+    const mine = state.leaves.filter(l=>l.personId===p.id);
+    const c={}; TYPES.forEach(t=>c[t.key]=0);
+    const segs=[];
+    mine.forEach(l=>{
+      // 归属年份＝休假开始的那一年
+      if(parseInt(l.start.slice(0,4),10) !== y) return;
+      const d = daysBetween(l.start, l.end);
+      if(l.breakdown){
+        TYPES.forEach(t=>{ c[t.key] += (l.breakdown[t.key]||0); });
+      }else{
+        // 老数据没构成，按 type 归到对应类；对不上就记基本假
+        const t = TYPES.find(x=>x.name===l.type) || TYPES.find(x=>x.key==='base');
+        c[t.key] += d;
+      }
+      segs.push(l.start.slice(5)+'~'+l.end.slice(5)+' '+d+'天');
+    });
+    const sum = TYPES.reduce((a,t)=>a+c[t.key],0);
+    const tr=document.createElement('tr');
+    tr.innerHTML='<td>'+esc(p.name)+'</td>'
+      + TYPES.map(t=>'<td class="num">'+(c[t.key]||0)+'</td>').join('')
+      + '<td class="num"><strong>'+sum+'</strong></td>'
+      + '<td style="font-size:12px;color:#7b8494">'+(segs.length?esc(segs.join('；')):'—')+'</td>';
+    tb.appendChild(tr);
+  });
+}
+function esc(s){ return String(s).replace(/[&<>"]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m])); }
+
+document.getElementById('btnAddPerson').onclick=()=>{
+  const inp=document.getElementById('newName');
+  const v=inp.value.trim();
+  if(!v){ alert('先输入姓名'); return; }
+  if(state.people.some(p=>p.name===v)){ alert('这个姓名已经有了'); return; }
+  state.people.push({id:uid(),name:v,color:nextColor()});
+  inp.value=''; render();
+};
+document.getElementById('newName').addEventListener('keydown',e=>{
+  if(e.key==='Enter') document.getElementById('btnAddPerson').click();
+});
+
+document.getElementById('btnAddLeave').onclick=()=>{
+  const pid=document.getElementById('inPerson').value;
+  const s=document.getElementById('inStart').value;
+  const b=readBreakdown();
+  const total=totalOf(b);
+  const note=document.getElementById('inNote').value.trim();
+
+  if(!pid){ alert('先添加人员'); return; }
+  if(!s){ alert('选开始日期'); return; }
+  if(total<=0){ alert('至少填一类假的天数'); return; }
+
+  const e=ds(new Date(parse(s).getTime()+(total-1)*DAY));
+
+  // 主要类型＝天数最多的那一类（只用于旧统计兼容）
+  let main='其他', mx=-1;
+  TYPES.forEach(t=>{ if((b[t.key]||0)>mx){ mx=b[t.key]||0; main=t.name; } });
+
+  state.leaves.push({id:uid(),personId:pid,start:s,end:e,type:main,breakdown:b,note});
+  resetForm();
+
+  const ly=parseInt(s.slice(0,4),10);
+  if(ly!==state.year){ state.year=ly; document.getElementById('year').value=ly; }
+  render();
+};
+document.getElementById('btnResetForm').onclick=resetForm;
+TYPES.forEach(t=>{
+  const el=document.getElementById(t.field);
+  if(el) el.addEventListener('input', updatePreview);
+});
+document.getElementById('inStart').addEventListener('change', updatePreview);
+
+document.getElementById('year').onchange=()=>{
+  const v=parseInt(document.getElementById('year').value,10);
+  if(v>=2000&&v<=2100){ state.year=v; render(); }
+};
+document.getElementById('inPerson').onchange=()=>{
+  renderPeople();        // 更新标签高亮
+  renderPersonLeaves();  // 刷新这个人的明细
+};
+document.getElementById('filterPerson').onchange=e=>{
+  state.filter=e.target.value; render();
+};
+document.getElementById('btnPrint').onclick=()=>window.print();
+
+document.getElementById('btnExport').onclick=()=>{
+  const blob=new Blob([JSON.stringify(state,null,2)],{type:'application/json'});
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);
+  a.download='休假数据-'+state.year+'.json';
+  a.click(); URL.revokeObjectURL(a.href);
+};
+document.getElementById('btnImport').onclick=()=>document.getElementById('fileIn').click();
+document.getElementById('fileIn').onchange=ev=>{
+  const f=ev.target.files[0]; if(!f) return;
+  const rd=new FileReader();
+  rd.onload=()=>{
+    try{
+      const o=JSON.parse(rd.result);
+      if(!o.people||!o.leaves) throw new Error('格式不对');
+      (o.people||[]).forEach((p,i)=>{ if(!p.color) p.color = PALETTE[i % PALETTE.length]; });
+      state={year:o.year||state.year,people:o.people,leaves:o.leaves,
+             extraHolidays:o.extraHolidays||{},filter:''};
+      document.getElementById('year').value=state.year;
+      render();
+      alert('导入成功：'+state.people.length+' 人，'+state.leaves.length+' 条休假');
+    }catch(err){ alert('导入失败：'+err.message); }
+  };
+  rd.readAsText(f); ev.target.value='';
+};
+document.getElementById('btnClear').onclick=()=>{
+  if(!confirm('清空所有人员和休假记录？不可撤销。')) return;
+  state={year:state.year,people:[],leaves:[],extraHolidays:{},filter:''};
+  render();
+};
+
+/* ---------- 启动 ---------- */
+(async function boot(){
+  await load();
+  render();
+  updatePreview();
+
+  // 服务是空的、但浏览器本地有数据 → 自动推上去，不用手动导
+  if(useServer && !(state.people||[]).length){
+    try{
+      const raw = localStorage.getItem(KEY);
+      if(raw){
+        const d = JSON.parse(raw);
+        if(d && Array.isArray(d.people) && d.people.length){
+          state = Object.assign(state, d);
+          (state.people||[]).forEach((p,i)=>{ if(!p.color) p.color = PALETTE[i%PALETTE.length]; });
+          render(); updatePreview();
+        }
+      }
+    }catch(e){}
+  }
+})();
+/* 手机上防止双击缩放 */
+document.addEventListener('dblclick', e=>{
+  if(e.target.closest('.bar')) e.preventDefault();
+}, {passive:false});
+
+</script>
+</body>
+</html>
